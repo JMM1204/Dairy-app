@@ -226,15 +226,15 @@ ul{margin:0;padding:0;list-style:none}
 .paper-head{position:absolute;top:10px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#A99AA4;z-index:1;pointer-events:none}
 .paper-foot{position:absolute;bottom:9px;right:14px;font-size:10px;color:#B7A8B0;z-index:1;pointer-events:none}
 .paper-text{
-  position:absolute;left:14px;right:14px;top:44px;bottom:32px;z-index:2;
-  border:none;outline:none;background:transparent;resize:none;
+  position:absolute;left:14px;right:14px;top:44px;z-index:2;
+  border:none;outline:none;background:transparent;resize:none;overflow:hidden;
   font-size:15px;line-height:32px;color:#4A3F45;touch-action:auto;
 }
 .paper-text::placeholder{color:#C0B2B8}
 .journal-paper.tpl-grid .paper-text,.journal-paper.tpl-sketch .paper-text{line-height:24px}
 .poster-content{
-  position:absolute;left:14px;right:14px;top:44px;bottom:32px;z-index:2;
-  font-size:14.5px;line-height:32px;color:#4A3F45;white-space:pre-wrap;overflow:hidden;pointer-events:none;
+  position:absolute;left:14px;right:14px;top:44px;z-index:2;
+  font-size:14.5px;line-height:32px;color:#4A3F45;white-space:pre-wrap;pointer-events:none;
 }
 .journal-paper.tpl-grid .poster-content,.journal-paper.tpl-sketch .poster-content{line-height:24px}
 .sticker-wrap{position:absolute;width:56px;height:56px;display:flex;align-items:center;justify-content:center;z-index:3;cursor:grab;touch-action:none;user-select:none}
@@ -841,6 +841,7 @@ ul{margin:0;padding:0;list-style:none}
     $("pQaAnswer").value = ans;
     $("pQaState").textContent = ans ? "已回答 · 可继续修改" : "这一天还没有回答";
     $("pQaState").className = "qa-state" + (ans ? " done" : "");
+    autoGrowPoster();
   }
   function addPosterSticker(s, paper){
     var wrap = document.createElement("div");
@@ -922,7 +923,13 @@ ul{margin:0;padding:0;list-style:none}
     var list = findEntries(state.posterDate);
     var e = list[state.posterIdx]; if(!e){ toast("没有可导出的日记"); return; }
     var paper = $("posterPaper");
-    var W = paper.clientWidth || 372, H = 430, FOOT = 150, S = 2;
+    var W = paper.clientWidth || 372, FOOT = 150, S = 2;
+    var lh = (e.layout.template === "grid" || e.layout.template === "sketch") ? 24 : 32;
+    var bodyFont = "15px -apple-system,'Microsoft YaHei',sans-serif";
+    var meas = document.createElement("canvas").getContext("2d");
+    meas.font = bodyFont;
+    var bodyLines = wrapLines(meas, e.content || "", W-28);
+    var H = Math.max(430, 44 + bodyLines.length*lh + 32);
     var canvas = document.createElement("canvas");
     canvas.width = W*S; canvas.height = (H+FOOT)*S;
     var ctx = canvas.getContext("2d");
@@ -935,10 +942,9 @@ ul{margin:0;padding:0;list-style:none}
     ctx.textAlign = "left"; ctx.fillText(e.date.replace(/-/g,"."), 14, 24);
     ctx.textAlign = "right"; ctx.fillText("苗苗的日记", W-14, 24);
 
-    ctx.fillStyle = "#4A3F45"; ctx.font = "15px -apple-system,'Microsoft YaHei',sans-serif";
+    ctx.fillStyle = "#4A3F45"; ctx.font = bodyFont;
     ctx.textAlign = "left"; ctx.textBaseline = "top";
-    var lh = (e.layout.template === "grid" || e.layout.template === "sketch") ? 24 : 32;
-    wrapLines(ctx, e.content || "", W-28).forEach(function(line, i){ ctx.fillText(line, 14, 44 + i*lh); });
+    bodyLines.forEach(function(line, i){ ctx.fillText(line, 14, 44 + i*lh); });
 
     var stickers = e.layout.stickers.slice().sort(function(a,b){ return (a.z||0)-(b.z||0); });
     var tasks = stickers.map(function(s){
@@ -1016,7 +1022,7 @@ ul{margin:0;padding:0;list-style:none}
     state.editDate = this.value;
     $("paperDate").textContent = state.editDate.replace(/-/g, ".");
   });
-  $("wContent").addEventListener("input", function(){ state.draft.content = this.value; });
+  $("wContent").addEventListener("input", function(){ state.draft.content = this.value; autoGrowEditor(); });
 
   /* 心情选择与自定义 */
   function renderMoodRow(){
@@ -1130,6 +1136,23 @@ ul{margin:0;padding:0;list-style:none}
     pal.innerHTML = emojiMode ? (uploads + list) : (list + uploads);
     pal.scrollTop = keep;
   }
+  /* 纸张随文字自动增高，避免长文被裁掉 */
+  function autoGrowEditor(){
+    var paper = $("paper"), ta = $("wContent");
+    if(!paper || !ta) return;
+    ta.style.height = "0px";
+    var need = ta.scrollHeight + 76; // 上 44 + 下 32
+    var h = Math.max(430, need);
+    paper.style.height = h + "px";
+    ta.style.height = (h - 76) + "px";
+  }
+  function autoGrowPoster(){
+    var paper = $("posterPaper"), el = $("posterContent");
+    if(!paper || !el) return;
+    paper.style.height = Math.max(430, el.scrollHeight + 76) + "px";
+  }
+  window.addEventListener("resize", function(){ autoGrowEditor(); autoGrowPoster(); });
+
   function renderJournal(){
     var j = state.journal;
     renderTplRow(); renderBgSwatches(); renderStickerCats(); renderPalette();
@@ -1145,6 +1168,7 @@ ul{margin:0;padding:0;list-style:none}
     $("jHint").innerHTML = "纸张样式与颜色属于这篇日记；Emoji 贴纸区可上下滑动挑选，贴到纸上后可拖动、缩放、旋转、删除。";
     p.querySelectorAll(".sticker-wrap").forEach(function(n){ n.remove(); });
     j.stickers.forEach(addStickerDom);
+    autoGrowEditor();
   }
   function addStickerDom(s){
     var paper = $("paper");

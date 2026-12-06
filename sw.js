@@ -1,6 +1,6 @@
 /* 苗苗的日记 · Service Worker
    策略：在线优先（保证改代码后立刻看到新版），失败时回退本地缓存（离线可用）。 */
-var CACHE = "miaomiao-diary-v3";
+var CACHE = "miaomiao-diary-v4";
 var CORE = [
   "./index.html",
   "./manifest.webmanifest",
