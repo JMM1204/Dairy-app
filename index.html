@@ -69,7 +69,7 @@ ul{margin:0;padding:0;list-style:none}
   border:1px solid #CDEEDD;border-radius:20px;padding:2px 8px;font-weight:600;
 }
 
-.pages{flex:1;overflow-y:auto;overflow-x:hidden;padding:14px 14px 18px;scrollbar-width:thin}
+.pages{flex:1;overflow-y:auto;overflow-x:hidden;padding:14px 14px 18px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
 .page{display:none;animation:fade .18s ease}
 .page.is-active{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -214,7 +214,7 @@ ul{margin:0;padding:0;list-style:none}
 .journal-paper{
   position:relative;width:100%;height:430px;border-radius:14px;overflow:hidden;
   background-color:var(--paper-bg,#FFFDFB);
-  box-shadow:inset 0 0 30px rgba(180,140,160,.08);touch-action:none;
+  box-shadow:inset 0 0 30px rgba(180,140,160,.08);touch-action:auto;
 }
 .journal-paper.tpl-daily{background-image:repeating-linear-gradient(180deg,transparent 0 31px,#E6F2EA 31px 32px)}
 .journal-paper.tpl-grid{background-image:linear-gradient(#EDF4EF 1px,transparent 1px),linear-gradient(90deg,#EDF4EF 1px,transparent 1px);background-size:24px 24px}
@@ -923,13 +923,23 @@ ul{margin:0;padding:0;list-style:none}
     var list = findEntries(state.posterDate);
     var e = list[state.posterIdx]; if(!e){ toast("没有可导出的日记"); return; }
     var paper = $("posterPaper");
-    var W = paper.clientWidth || 372, FOOT = 150, S = 2;
+    var W = paper.clientWidth || 372, S = 2;
     var lh = (e.layout.template === "grid" || e.layout.template === "sketch") ? 24 : 32;
     var bodyFont = "15px -apple-system,'Microsoft YaHei',sans-serif";
     var meas = document.createElement("canvas").getContext("2d");
     meas.font = bodyFont;
     var bodyLines = wrapLines(meas, e.content || "", W-28);
     var H = Math.max(430, 44 + bodyLines.length*lh + 32);
+    var qFont = "12.5px -apple-system,'Microsoft YaHei',sans-serif";
+    var aFont = "12px -apple-system,'Microsoft YaHei',sans-serif";
+    meas.font = qFont;
+    var qLines = wrapLines(meas, "「" + questionOf(e.date) + "」", W-28);
+    if(qLines.length > 3){ qLines = qLines.slice(0, 3); qLines[2] += "…"; }
+    var aText = (state.answers[e.date] || "").trim();
+    meas.font = aFont;
+    var aLines = wrapLines(meas, aText || "（这一天没有回答）", W-28);
+    if(aLines.length > 4){ aLines = aLines.slice(0, 4); aLines[3] += "…"; }
+    var FOOT = 120 + qLines.length*17 + 8 + aLines.length*17 + 30;
     var canvas = document.createElement("canvas");
     canvas.width = W*S; canvas.height = (H+FOOT)*S;
     var ctx = canvas.getContext("2d");
@@ -980,10 +990,20 @@ ul{margin:0;padding:0;list-style:none}
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(14,H+16,Math.max(76, 24 + mood.name.length*14 + 30),26,13) : ctx.rect(14,H+16,100,26); ctx.fill();
       ctx.fillStyle = inkOn(mood.color); ctx.font = "13px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.fillText(mood.face + " " + mood.name, 22, H+29);
-      ctx.fillStyle = "#6A5A63"; ctx.font = "12px sans-serif"; ctx.textBaseline = "top";
+      ctx.fillStyle = "#6A5A63"; ctx.font = "12px -apple-system,'Microsoft YaHei',sans-serif"; ctx.textBaseline = "top";
       var todoText = "日程：" + (e.schedule.length ? e.schedule.map(function(t){ return (t.done?"✓":"○") + t.text; }).join("  ") : "无");
       wrapLines(ctx, todoText, W-28).slice(0,2).forEach(function(line,i){ ctx.fillText(line, 14, H+52+i*18); });
-      ctx.fillStyle = "#A99AA4"; ctx.font = "11px sans-serif";
+
+      ctx.fillStyle = "#F0E1E7"; ctx.fillRect(14, H+94, W-28, 1);
+      ctx.fillStyle = "#3F7F66"; ctx.font = "11px sans-serif";
+      ctx.fillText("💬 每日一问", 14, H+102);
+      ctx.fillStyle = "#4A3F45"; ctx.font = qFont;
+      qLines.forEach(function(line, i){ ctx.fillText(line, 14, H+120 + i*17); });
+      var aTop = H+120 + qLines.length*17 + 8;
+      ctx.fillStyle = aText ? "#6A5A63" : "#A99AA4"; ctx.font = aFont;
+      aLines.forEach(function(line, i){ ctx.fillText(line, 14, aTop + i*17); });
+
+      ctx.fillStyle = "#A99AA4"; ctx.font = "11px -apple-system,'Microsoft YaHei',sans-serif";
       ctx.fillText("第 " + (state.posterIdx+1) + " / " + list.length + " 篇 · 苗苗的日记", 14, H+FOOT-24);
       canvas.toBlob(function(blob){
         if(!blob){ toast("导出失败，请重试"); return; }
